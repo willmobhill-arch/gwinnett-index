@@ -363,6 +363,17 @@ What made the fan-out safe, and is worth repeating:
 
 ## Known gaps
 
+- **`public.spatial_ref_sys` is publicly writable, and we cannot fix it ourselves.**
+  The Supabase advisor flags it `rls_disabled_in_public` (CRITICAL). It is owned by
+  `supabase_admin`, so `ENABLE ROW LEVEL SECURITY` fails with "must be owner", and
+  `REVOKE` returns success while changing nothing. As `anon`, an insert and an update
+  both succeeded inside a rolled-back test on 2026-12-02. This is not harmless
+  reference data: rewrite the 4326 or 4269 row and every `ST_Transform`, and with it
+  the resolver, gives a wrong answer with full confidence. The fix is written and
+  waiting in `db/pending/spatial_ref_sys_read_only.sql`, which Supabase support has
+  to run as `supabase_admin`. Until then, `resolver_probe` is the tripwire: it will
+  catch tampering with any definition the resolver uses.
+
 - **A correct extraction can still mislead, and the note is where that gets said.**
   Table 5-A's stacked cells pair from the bottom (six label lines against three
   values, so `40,000 sf` belongs to `RA-200 District`, not to `Minimum Lot Size:`).
